@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Canvas Chaos - Animator vs Animation</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #1a1a2e;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    #game-container {
+      background: #f0f0f0;
+      border: 2px solid #666;
+      border-radius: 6px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+      display: flex;
+      flex-direction: column;
+      width: 960px;
+      height: 680px;
+    }
+    #title-bar {
+      background: linear-gradient(to right, #3a7bd5, #2e6bc4);
+      color: white;
+      padding: 5px 10px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-radius: 4px 4px 0 0;
+    }
+    #title-bar .window-buttons { display: flex; gap: 6px; }
+    #title-bar .window-buttons span {
+      width: 12px; height: 12px; border-radius: 50%;
+      display: inline-block; border: 1px solid rgba(0,0,0,0.2);
+    }
+    .btn-close { background: #ff5f57; }
+    .btn-min { background: #ffbd2e; }
+    .btn-max { background: #28c840; }
+    #menu-bar {
+      background: #f5f5f5;
+      border-bottom: 1px solid #ccc;
+      padding: 3px 10px;
+      font-size: 12px;
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    #chaos-meter-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 0 20px;
+    }
+    #chaos-meter-label { font-size: 11px; font-weight: bold; color: #555; }
+    #chaos-meter-bg {
+      width: 300px; height: 16px;
+      background: #ddd; border-radius: 8px;
+      border: 1px solid #999;
+      overflow: hidden;
+      position: relative;
+    }
+    #chaos-meter-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(to right, #4CAF50, #FFC107, #f44336);
+      border-radius: 8px;
+      transition: width 0.1s;
+    }
+    #chaos-meter-text {
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: bold; color: #333;
+      text-shadow: 0 0 2px rgba(255,255,255,0.8);
+    }
+    #timer-display {
+      font-size: 13px; font-weight: bold; color: #333;
+      min-width: 50px; text-align: right;
+    }
+    #main-area {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+    #toolbar {
+      width: 52px;
+      background: #e8e8e8;
+      border-right: 1px solid #ccc;
+      display: flex;
+      flex-direction: column;
+      padding: 6px 4px;
+      gap: 4px;
+    }
+    .tool-btn {
+      width: 42px; height: 42px;
+      background: #fff;
+      border: 2px solid #bbb;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      transition: all 0.15s;
+    }
+    .tool-btn:hover { background: #e0e8ff; border-color: #88a; }
+    .tool-btn.active { background: #cce0ff; border-color: #3a7bd5; box-shadow: inset 0 0 4px rgba(58,123,213,0.3); }
+    .tool-btn .tool-icon { pointer-events: none; }
+    #canvas-wrapper {
+      flex: 1;
+      background: #888;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #gameCanvas {
+      background: #fff;
+      border: 1px solid #999;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    #status-bar {
+      background: #f0f0f0;
+      border-top: 1px solid #ccc;
+      padding: 3px 10px;
+      font-size: 11px;
+      color: #666;
+      display: flex;
+      justify-content: space-between;
+      border-radius: 0 0 4px 4px;
+    }
+    /* Overlay screens */
+    #overlay {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.7);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100;
+    }
+    #overlay.hidden { display: none; }
+    .screen-box {
+      background: #fff;
+      border-radius: 12px;
+      padding: 40px 60px;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      max-width: 500px;
+    }
+    .screen-box h1 {
+      font-size: 36px;
+      margin-bottom: 8px;
+      color: #333;
+    }
+    .screen-box h2 {
+      font-size: 22px;
+      margin-bottom: 16px;
+      color: #666;
+    }
+    .screen-box p {
+      font-size: 14px;
+      color: #777;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+    .screen-box .subtitle {
+      font-size: 16px;
+      color: #FF7F00;
+      font-weight: bold;
+      margin-bottom: 20px;
+    }
+    .btn-play {
+      background: linear-gradient(to bottom, #FF9F40, #FF7F00);
+      color: white;
+      border: none;
+      padding: 14px 40px;
+      font-size: 18px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(255,127,0,0.4);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn-play:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(255,127,0,0.5);
+    }
+    .btn-play:active { transform: translateY(0); }
+    .level-info {
+      font-size: 13px;
+      color: #999;
+      margin-top: 12px;
+    }
+    .score-display {
+      font-size: 20px;
+      color: #FF7F00;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <div id="title-bar">
+    <span>Canvas Chaos - Animator vs Animation</span>
+    <div class="window-buttons">
+      <span class="btn-min"></span>
+      <span class="btn-max"></span>
+      <span class="btn-close"></span>
+    </div>
+  </div>
+
+  <div id="menu-bar">
+    <span>File</span> <span>Edit</span> <span>View</span>
+    <div id="chaos-meter-container">
+      <span id="chaos-meter-label">CHAOS:</span>
+      <div id="chaos-meter-bg">
+        <div id="chaos-meter-fill"></div>
+        <div id="chaos-meter-text">0%</div>
+      </div>
+    </div>
+    <div id="timer-display">1:30</div>
+  </div>
+
+  <div id="main-area">
+    <div id="toolbar">
+      <div class="tool-btn active" data-tool="eraser" title="Eraser - Clean scribbles">
+        <span class="tool-icon">&#9946;</span>
+      </div>
+      <div class="tool-btn" data-tool="patch" title="Patch - Fix tears">
+        <span class="tool-icon">&#9884;</span>
+      </div>
+      <div class="tool-btn" data-tool="grab" title="Grab - Catch mini figures">
+        <span class="tool-icon">&#9995;</span>
+      </div>
+      <div class="tool-btn" data-tool="wall" title="Wall - Block movement">
+        <span class="tool-icon">&#9644;</span>
+      </div>
+    </div>
+    <div id="canvas-wrapper">
+      <canvas id="gameCanvas"></canvas>
+    </div>
+  </div>
+
+  <div id="status-bar">
+    <span id="level-display">Level: 1</span>
+    <span id="score-display">Score: 0</span>
+    <span id="tool-hint">Tool: Eraser</span>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="screen-box" id="screen-content">
+    <!-- Dynamic screen content -->
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  CANVAS CHAOS — Animator vs Animation
+// ============================================================
+
+// -------------------- CONFIGURATION --------------------
+const CONFIG = {
+  canvasWidth: 840,
+  canvasHeight: 560,
+  // Stick figure
+  stickColor: '#FF7F00',
+  stickOutline: '#CC6600',
+  stickScale: 1.0,
+  stickSpeed: 80, // pixels per second
+  // Chaos
+  maxChaos: 250,
+  scribbleChaosRate: 0.4,   // chaos per second per scribble
+  tearChaosRate: 1.0,       // chaos per second per tear
+  miniChaosRate: 0.6,       // chaos per second per mini figure
+  // Tools
+  eraserRadius: 25,
+  grabRadius: 30,
+  wallMaxLength: 150,
+  wallDuration: 8, // seconds
+  // Game
+  roundTime: 90, // seconds
+  // Levels (10 levels — level 10 is nearly impossible)
+  levels: [
+    { // Level 1 — gentle intro
+      name: 'Sketch Skirmish',
+      figures: 1, speed: 70, abilities: ['scribble'],
+      attackInterval: [2, 4], scribbleLength: [5, 10],
+      spawnMiniChance: 0, tearChance: 0,
+      maxMinis: 0, chaosMultiplier: 1.0, wallDuration: 10, eraserRadius: 28,
+    },
+    { // Level 2 — tears introduced
+      name: 'Drawing Duel',
+      figures: 1, speed: 100, abilities: ['scribble', 'tear'],
+      attackInterval: [1.5, 3], scribbleLength: [8, 15],
+      spawnMiniChance: 0.15, tearChance: 0.3,
+      maxMinis: 2, chaosMultiplier: 1.0, wallDuration: 9, eraserRadius: 26,
+    },
+    { // Level 3 — summoning begins
+      name: 'Canvas Catastrophe',
+      figures: 2, speed: 130, abilities: ['scribble', 'tear', 'summon'],
+      attackInterval: [1, 2.5], scribbleLength: [10, 20],
+      spawnMiniChance: 0.3, tearChance: 0.35,
+      maxMinis: 3, chaosMultiplier: 1.1, wallDuration: 8, eraserRadius: 25,
+    },
+    { // Level 4 — the pace picks up
+      name: 'Ink Assault',
+      figures: 2, speed: 150, abilities: ['scribble', 'tear', 'summon'],
+      attackInterval: [0.8, 2.0], scribbleLength: [12, 22],
+      spawnMiniChance: 0.35, tearChance: 0.4,
+      maxMinis: 4, chaosMultiplier: 1.2, wallDuration: 7, eraserRadius: 24,
+    },
+    { // Level 5 — three figures at once
+      name: 'Triple Threat',
+      figures: 3, speed: 155, abilities: ['scribble', 'tear', 'summon'],
+      attackInterval: [0.8, 1.8], scribbleLength: [14, 24],
+      spawnMiniChance: 0.35, tearChance: 0.4,
+      maxMinis: 5, chaosMultiplier: 1.3, wallDuration: 7, eraserRadius: 23,
+    },
+    { // Level 6 — faster and meaner
+      name: 'Scribble Storm',
+      figures: 3, speed: 175, abilities: ['scribble', 'tear', 'summon'],
+      attackInterval: [0.6, 1.5], scribbleLength: [16, 26],
+      spawnMiniChance: 0.4, tearChance: 0.45,
+      maxMinis: 6, chaosMultiplier: 1.5, wallDuration: 6, eraserRadius: 22,
+    },
+    { // Level 7 — relentless
+      name: 'Pixel Pandemonium',
+      figures: 4, speed: 190, abilities: ['scribble', 'tear', 'summon'],
+      attackInterval: [0.5, 1.3], scribbleLength: [18, 28],
+      spawnMiniChance: 0.45, tearChance: 0.5,
+      maxMinis: 7, chaosMultiplier: 1.7, wallDuration: 5, eraserRadius: 20,
+    },
+    { // Level 8 — overwhelming
+      name: 'Art Apocalypse',
+      figures: 4, speed: 210, abilities: ['scribble', 'tear', 'summon'],
+      attackInterval: [0.4, 1.1], scribbleLength: [20, 30],
+      spawnMiniChance: 0.5, tearChance: 0.55,
+      maxMinis: 8, chaosMultiplier: 2.0, wallDuration: 5, eraserRadius: 18,
+    },
+    { // Level 9 — chaos unleashed
+      name: 'Animation Uprising',
+      figures: 5, speed: 230, abilities: ['scribble', 'tear', 'summon'],
+      attackInterval: [0.3, 0.9], scribbleLength: [22, 32],
+      spawnMiniChance: 0.55, tearChance: 0.6,
+      maxMinis: 10, chaosMultiplier: 2.3, wallDuration: 4, eraserRadius: 16,
+    },
+    { // Level 10 — NEARLY IMPOSSIBLE
+      name: 'THE FINAL FRAME',
+      figures: 6, speed: 260, abilities: ['scribble', 'tear', 'summon'],
+      attackInterval: [0.2, 0.7], scribbleLength: [25, 35],
+      spawnMiniChance: 0.65, tearChance: 0.65,
+      maxMinis: 12, chaosMultiplier: 2.8, wallDuration: 3, eraserRadius: 14,
+    },
+  ],
+};
+
+// -------------------- UTILITY FUNCTIONS --------------------
+function rand(min, max) { return Math.random() * (max - min) + min; }
+function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+function dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
+function randomColor() {
+  const colors = ['#e74c3c', '#2ecc71', '#3498db', '#9b59b6', '#e67e22', '#1abc9c', '#e84393', '#6c5ce7'];
+  return colors[randInt(0, colors.length - 1)];
+}
+let nextId = 0;
+function uid() { return ++nextId; }
+
+// -------------------- CANVAS & DOM SETUP --------------------
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = CONFIG.canvasWidth;
+canvas.height = CONFIG.canvasHeight;
+
+const overlay = document.getElementById('overlay');
+const screenContent = document.getElementById('screen-content');
+const chaosBar = document.getElementById('chaos-meter-fill');
+const chaosText = document.getElementById('chaos-meter-text');
+const timerDisplay = document.getElementById('timer-display');
+const levelDisplay = document.getElementById('level-display');
+const scoreDisplay = document.getElementById('score-display');
+const toolHint = document.getElementById('tool-hint');
+const toolBtns = document.querySelectorAll('.tool-btn');
+
+// -------------------- GAME STATE --------------------
+const game = {
+  screen: 'title',    // title, playing, levelComplete, gameOver, victory
+  level: 0,           // 0-indexed
+  chaos: 0,
+  timer: CONFIG.roundTime,
+  score: 0,
+  selectedTool: 'eraser',
+  figures: [],        // main AI stick figures
+  miniFigures: [],    // summoned mini helpers
+  scribbles: [],      // chaos scribble effects
+  tears: [],          // chaos tear effects
+  walls: [],          // player-drawn walls
+  particles: [],      // visual particles
+  mouse: { x: 0, y: 0, down: false, prevX: 0, prevY: 0 },
+  wallStart: null,    // start point of wall being drawn
+  shakeAmount: 0,
+  eraserTrail: [],    // visual trail when erasing
+  patchAnimations: [], // patch repair animations
+};
+
+// -------------------- STICK FIGURE --------------------
+// Pose: angles in radians. 0 = straight down (for limbs), straight up (for torso)
+// Positive angle = clockwise
+function makePose(torso, lua, lla, rua, rla, lul, lll, rul, rll) {
+  return {
+    torso, leftUpperArm: lua, leftLowerArm: lla,
+    rightUpperArm: rua, rightLowerArm: rla,
+    leftUpperLeg: lul, leftLowerLeg: lll,
+    rightUpperLeg: rul, rightLowerLeg: rll,
+  };
+}
+
+const POSES = {
+  idle: makePose(0, -0.2, -0.1, 0.2, 0.1, -0.05, 0, 0.05, 0),
+  walk: [
+    makePose(0.05, 0.5, 0.3, -0.4, -0.5, -0.5, -0.1, 0.35, 0.5),
+    makePose(0, 0.1, 0, -0.1, 0, -0.05, 0, 0.05, 0),
+    makePose(-0.05, -0.4, -0.5, 0.5, 0.3, 0.35, 0.5, -0.5, -0.1),
+    makePose(0, -0.1, 0, 0.1, 0, 0.05, 0, -0.05, 0),
+  ],
+  attack: makePose(0.1, -0.8, -1.5, 0.6, 1.2, -0.2, 0, 0.3, 0.1),
+  flee: [
+    makePose(0.15, 0.8, 0.5, -0.7, -0.8, -0.7, -0.2, 0.6, 0.8),
+    makePose(0.1, -0.7, -0.8, 0.8, 0.5, 0.6, 0.8, -0.7, -0.2),
+  ],
+  summon: makePose(-0.1, -1.2, -0.8, 1.2, 0.8, -0.1, 0, 0.1, 0),
+};
+
+function lerpPose(a, b, t) {
+  const result = {};
+  for (const key of Object.keys(a)) {
+    result[key] = lerp(a[key], b[key], t);
+  }
+  return result;
+}
+
+function createStickFigure(x, y, color, scale, isMini) {
+  return {
+    id: uid(),
+    x, y, color,
+    scale: scale || 1,
+    isMini: !!isMini,
+    // Physics
+    vx: 0, vy: 0,
+    targetX: x, targetY: y,
+    // Animation
+    pose: { ...POSES.idle },
+    walkPhase: 0,
+    animTime: 0,
+    facingRight: true,
+    // AI state
+    state: 'idle',       // idle, walking, attacking, fleeing, summoning, spawning
+    stateTimer: 0,
+    attackAction: null,
+    // Spawning animation
+    spawnProgress: 0,
+    // For scribble attacks
+    scribblePoints: [],
+    scribbleTimer: 0,
+    // Health (for mini figures — they need multiple grabs)
+    hp: isMini ? 1 : Infinity,
+  };
+}
+
+function jointPos(px, py, angle, length) {
+  return {
+    x: px + Math.sin(angle) * length,
+    y: py + Math.cos(angle) * length,
+  };
+}
+
+function drawStickFigure(fig) {
+  const s = fig.scale;
+  const pose = fig.pose;
+  const alpha = fig.isMini ? Math.min(1, fig.spawnProgress * 2) : 1;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  // Flip if facing left
+  const flipX = fig.facingRight ? 1 : -1;
+
+  // Body dimensions
+  const headR = 8 * s;
+  const torsoLen = 22 * s;
+  const upperArmLen = 12 * s;
+  const lowerArmLen = 12 * s;
+  const upperLegLen = 14 * s;
+  const lowerLegLen = 14 * s;
+  const lw = 3.5 * s; // line width
+
+  // Hip position (this is our anchor)
+  const hipX = fig.x;
+  const hipY = fig.y;
+
+  // Torso: hip to shoulder (goes UP)
+  const shoulderX = hipX + Math.sin(pose.torso * flipX) * torsoLen;
+  const shoulderY = hipY - Math.cos(pose.torso) * torsoLen;
+
+  // Head
+  const headX = shoulderX;
+  const headY = shoulderY - headR * 1.1;
+
+  // Arms
+  const lElbow = jointPos(shoulderX, shoulderY, pose.leftUpperArm * flipX, upperArmLen);
+  const lHand = jointPos(lElbow.x, lElbow.y, pose.leftLowerArm * flipX, lowerArmLen);
+  const rElbow = jointPos(shoulderX, shoulderY, pose.rightUpperArm * flipX, upperArmLen);
+  const rHand = jointPos(rElbow.x, rElbow.y, pose.rightLowerArm * flipX, lowerArmLen);
+
+  // Legs
+  const lKnee = jointPos(hipX, hipY, pose.leftUpperLeg * flipX, upperLegLen);
+  const lFoot = jointPos(lKnee.x, lKnee.y, pose.leftLowerLeg * flipX, lowerLegLen);
+  const rKnee = jointPos(hipX, hipY, pose.rightUpperLeg * flipX, upperLegLen);
+  const rFoot = jointPos(rKnee.x, rKnee.y, pose.rightLowerLeg * flipX, lowerLegLen);
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Draw order: legs, torso, arms, head (back to front)
+  // Outline first, then fill
+  const drawLimb = (x1, y1, x2, y2) => {
+    // Dark outline
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = lw + 2 * s;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    // Color
+    ctx.strokeStyle = fig.color;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  };
+
+  // Legs
+  drawLimb(hipX, hipY, lKnee.x, lKnee.y);
+  drawLimb(lKnee.x, lKnee.y, lFoot.x, lFoot.y);
+  drawLimb(hipX, hipY, rKnee.x, rKnee.y);
+  drawLimb(rKnee.x, rKnee.y, rFoot.x, rFoot.y);
+
+  // Torso
+  drawLimb(hipX, hipY, shoulderX, shoulderY);
+
+  // Arms
+  drawLimb(shoulderX, shoulderY, lElbow.x, lElbow.y);
+  drawLimb(lElbow.x, lElbow.y, lHand.x, lHand.y);
+  drawLimb(shoulderX, shoulderY, rElbow.x, rElbow.y);
+  drawLimb(rElbow.x, rElbow.y, rHand.x, rHand.y);
+
+  // Head (outline)
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(headX, headY, headR + 1.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+  // Head (color)
+  ctx.fillStyle = fig.color;
+  ctx.beginPath();
+  ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes — small white dots
+  const eyeR = 1.8 * s;
+  const eyeOffX = 3 * s * flipX;
+  const eyeY = headY - 1 * s;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(headX + eyeOffX - 1.5 * s * flipX, eyeY, eyeR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(headX + eyeOffX + 1.5 * s * flipX, eyeY, eyeR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hand circles (small)
+  const handR = 2.5 * s;
+  ctx.fillStyle = fig.color;
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 1.5 * s;
+  for (const h of [lHand, rHand]) {
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, handR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  // Return hand position (for scribble drawing)
+  return { rightHand: rHand, leftHand: lHand };
+}
+
+// -------------------- ANIMATION UPDATE --------------------
+function updateFigureAnimation(fig, dt) {
+  fig.animTime += dt;
+
+  switch (fig.state) {
+    case 'idle': {
+      // Subtle breathing — interpolate idle pose with slight variation
+      const breathT = Math.sin(fig.animTime * 2) * 0.5 + 0.5;
+      const breathPose = makePose(
+        0, -0.2 - breathT * 0.05, -0.1, 0.2 + breathT * 0.05, 0.1,
+        -0.05, 0, 0.05, 0
+      );
+      fig.pose = lerpPose(fig.pose, breathPose, dt * 8);
+      break;
+    }
+    case 'walking': {
+      const speed = dist(0, 0, fig.vx, fig.vy);
+      fig.walkPhase += dt * speed * 0.04;
+      const idx = Math.floor(fig.walkPhase) % 4;
+      const nextIdx = (idx + 1) % 4;
+      const frac = fig.walkPhase % 1;
+      const targetPose = lerpPose(POSES.walk[idx], POSES.walk[nextIdx], frac);
+      fig.pose = lerpPose(fig.pose, targetPose, dt * 10);
+      break;
+    }
+    case 'attacking': {
+      fig.pose = lerpPose(fig.pose, POSES.attack, dt * 8);
+      break;
+    }
+    case 'fleeing': {
+      const speed = dist(0, 0, fig.vx, fig.vy);
+      fig.walkPhase += dt * speed * 0.06;
+      const idx = Math.floor(fig.walkPhase) % 2;
+      const nextIdx = (idx + 1) % 2;
+      const frac = fig.walkPhase % 1;
+      const targetPose = lerpPose(POSES.flee[idx], POSES.flee[nextIdx], frac);
+      fig.pose = lerpPose(fig.pose, targetPose, dt * 12);
+      break;
+    }
+    case 'summoning': {
+      fig.pose = lerpPose(fig.pose, POSES.summon, dt * 6);
+      break;
+    }
+    case 'spawning': {
+      fig.spawnProgress += dt * 2;
+      fig.pose = lerpPose(fig.pose, POSES.idle, dt * 4);
+      if (fig.spawnProgress >= 1) {
+        fig.state = 'idle';
+        fig.stateTimer = rand(0.5, 1.5);
+      }
+      break;
+    }
+  }
+}
+
+// -------------------- AI CONTROLLER --------------------
+function getLevelConfig() {
+  return CONFIG.levels[clamp(game.level, 0, CONFIG.levels.length - 1)];
+}
+
+function pickRandomCanvasPoint(margin) {
+  margin = margin || 40;
+  return {
+    x: rand(margin, CONFIG.canvasWidth - margin),
+    y: rand(margin, CONFIG.canvasHeight - margin),
+  };
+}
+
+function updateFigureAI(fig, dt) {
+  if (fig.state === 'spawning') return;
+
+  const lvl = getLevelConfig();
+  fig.stateTimer -= dt;
+
+  // Check if player cursor is nearby (flee trigger)
+  const cursorDist = dist(fig.x, fig.y, game.mouse.x, game.mouse.y);
+  const fleeThreshold = 80;
+
+  if (fig.state !== 'fleeing' && fig.state !== 'spawning' && cursorDist < fleeThreshold && game.mouse.down) {
+    // Save any in-progress scribble before fleeing
+    if (fig.state === 'attacking' && fig.scribblePoints.length > 2) {
+      game.scribbles.push({
+        id: uid(),
+        points: [...fig.scribblePoints],
+        color: randomColor(),
+        lineWidth: rand(2, 5),
+      });
+      fig.scribblePoints = [];
+    }
+    fig.state = 'fleeing';
+    fig.stateTimer = rand(1, 2);
+    // Flee away from cursor
+    const angle = Math.atan2(fig.y - game.mouse.y, fig.x - game.mouse.x);
+    fig.targetX = clamp(fig.x + Math.cos(angle) * 200, 30, CONFIG.canvasWidth - 30);
+    fig.targetY = clamp(fig.y + Math.sin(angle) * 200, 30, CONFIG.canvasHeight - 30);
+  }
+
+  switch (fig.state) {
+    case 'idle': {
+      fig.vx = 0;
+      fig.vy = 0;
+      if (fig.stateTimer <= 0) {
+        // Decide next action
+        const action = lvl.abilities[randInt(0, lvl.abilities.length - 1)];
+        fig.attackAction = action;
+        fig.state = 'walking';
+        const target = pickRandomCanvasPoint(50);
+        fig.targetX = target.x;
+        fig.targetY = target.y;
+      }
+      break;
+    }
+    case 'walking': {
+      const dx = fig.targetX - fig.x;
+      const dy = fig.targetY - fig.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 5) {
+        // Arrived — start attacking
+        fig.state = 'attacking';
+        fig.stateTimer = rand(1.5, 3);
+        fig.scribblePoints = [];
+        fig.scribbleTimer = 0;
+        fig.vx = 0;
+        fig.vy = 0;
+      } else {
+        const speed = lvl.speed;
+        fig.vx = (dx / d) * speed;
+        fig.vy = (dy / d) * speed;
+        fig.facingRight = fig.vx >= 0;
+      }
+      break;
+    }
+    case 'attacking': {
+      fig.vx = 0;
+      fig.vy = 0;
+      if (fig.attackAction === 'scribble') {
+        // Generate scribble points
+        fig.scribbleTimer += dt;
+        if (fig.scribbleTimer > 0.05) {
+          fig.scribbleTimer = 0;
+          const scribbleX = fig.x + rand(-40, 40);
+          const scribbleY = fig.y + rand(-30, 30);
+          fig.scribblePoints.push({ x: scribbleX, y: scribbleY });
+        }
+      }
+      if (fig.stateTimer <= 0) {
+        // Finish attack — create the chaos effect
+        if (fig.attackAction === 'scribble' && fig.scribblePoints.length > 2) {
+          game.scribbles.push({
+            id: uid(),
+            points: [...fig.scribblePoints],
+            color: randomColor(),
+            lineWidth: rand(2, 5),
+          });
+          game.score += 0;  // No score for chaos being created
+        } else if (fig.attackAction === 'tear') {
+          createTear(fig.x + rand(-30, 30), fig.y + rand(-20, 20));
+        } else if (fig.attackAction === 'summon') {
+          spawnMiniFigure(fig.x, fig.y);
+        }
+        fig.scribblePoints = [];
+        fig.state = 'idle';
+        fig.stateTimer = rand(lvl.attackInterval[0], lvl.attackInterval[1]);
+
+        // Random chance to tear or summon even when scribbling
+        if (fig.attackAction === 'scribble') {
+          if (Math.random() < lvl.tearChance && lvl.abilities.includes('tear')) {
+            createTear(fig.x + rand(-60, 60), fig.y + rand(-40, 40));
+          }
+          if (Math.random() < lvl.spawnMiniChance && lvl.abilities.includes('summon')) {
+            spawnMiniFigure(fig.x + rand(-50, 50), fig.y + rand(-50, 50));
+          }
+        }
+      }
+      break;
+    }
+    case 'fleeing': {
+      const dx = fig.targetX - fig.x;
+      const dy = fig.targetY - fig.y;
+      const d = Math.hypot(dx, dy);
+      const speed = lvl.speed * 1.5;
+      if (d < 10 || fig.stateTimer <= 0) {
+        fig.state = 'idle';
+        fig.stateTimer = rand(0.3, 1);
+        fig.vx = 0;
+        fig.vy = 0;
+      } else {
+        fig.vx = (dx / d) * speed;
+        fig.vy = (dy / d) * speed;
+        fig.facingRight = fig.vx >= 0;
+      }
+      break;
+    }
+    case 'summoning': {
+      fig.vx = 0;
+      fig.vy = 0;
+      if (fig.stateTimer <= 0) {
+        spawnMiniFigure(fig.x + rand(-40, 40), fig.y + rand(20, 40));
+        fig.state = 'idle';
+        fig.stateTimer = rand(2, 4);
+      }
+      break;
+    }
+  }
+
+  // Move figure
+  fig.x += fig.vx * dt;
+  fig.y += fig.vy * dt;
+
+  // Wall collision
+  for (const wall of game.walls) {
+    const wallDist = pointToSegmentDist(fig.x, fig.y, wall.x1, wall.y1, wall.x2, wall.y2);
+    if (wallDist < 15) {
+      // Push away from wall
+      const wx = wall.x2 - wall.x1;
+      const wy = wall.y2 - wall.y1;
+      const nx = -wy;
+      const ny = wx;
+      const nl = Math.hypot(nx, ny) || 1;
+      fig.x += (nx / nl) * 2;
+      fig.y += (ny / nl) * 2;
+      // Redirect
+      if (fig.state === 'walking' || fig.state === 'fleeing') {
+        const newTarget = pickRandomCanvasPoint(50);
+        fig.targetX = newTarget.x;
+        fig.targetY = newTarget.y;
+      }
+    }
+  }
+
+  // Keep in bounds
+  fig.x = clamp(fig.x, 20, CONFIG.canvasWidth - 20);
+  fig.y = clamp(fig.y, 30, CONFIG.canvasHeight - 20);
+}
+
+function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return dist(px, py, x1, y1);
+  let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  t = clamp(t, 0, 1);
+  return dist(px, py, x1 + t * dx, y1 + t * dy);
+}
+
+// -------------------- MINI FIGURE AI --------------------
+function updateMiniFigureAI(fig, dt) {
+  if (fig.state === 'spawning') return;
+
+  fig.stateTimer -= dt;
+
+  switch (fig.state) {
+    case 'idle':
+      if (fig.stateTimer <= 0) {
+        fig.state = 'walking';
+        const target = pickRandomCanvasPoint(30);
+        fig.targetX = target.x;
+        fig.targetY = target.y;
+      }
+      break;
+    case 'walking': {
+      const dx = fig.targetX - fig.x;
+      const dy = fig.targetY - fig.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 5) {
+        fig.state = 'attacking';
+        fig.stateTimer = rand(1, 2);
+        fig.scribblePoints = [];
+        fig.scribbleTimer = 0;
+        fig.vx = 0;
+        fig.vy = 0;
+      } else {
+        const speed = 50;
+        fig.vx = (dx / d) * speed;
+        fig.vy = (dy / d) * speed;
+        fig.facingRight = fig.vx >= 0;
+      }
+      break;
+    }
+    case 'attacking': {
+      fig.vx = 0;
+      fig.vy = 0;
+      fig.scribbleTimer += dt;
+      if (fig.scribbleTimer > 0.08) {
+        fig.scribbleTimer = 0;
+        fig.scribblePoints.push({
+          x: fig.x + rand(-25, 25),
+          y: fig.y + rand(-20, 20),
+        });
+      }
+      if (fig.stateTimer <= 0) {
+        if (fig.scribblePoints.length > 2) {
+          game.scribbles.push({
+            id: uid(),
+            points: [...fig.scribblePoints],
+            color: randomColor(),
+            lineWidth: rand(1.5, 3),
+          });
+        }
+        fig.scribblePoints = [];
+        fig.state = 'idle';
+        fig.stateTimer = rand(1, 2);
+      }
+      break;
+    }
+  }
+
+  fig.x += fig.vx * dt;
+  fig.y += fig.vy * dt;
+  fig.x = clamp(fig.x, 15, CONFIG.canvasWidth - 15);
+  fig.y = clamp(fig.y, 25, CONFIG.canvasHeight - 15);
+}
+
+// -------------------- CHAOS EFFECTS --------------------
+function createTear(x, y) {
+  x = clamp(x, 20, CONFIG.canvasWidth - 20);
+  y = clamp(y, 20, CONFIG.canvasHeight - 20);
+  game.tears.push({
+    id: uid(),
+    x, y,
+    width: rand(30, 60),
+    height: rand(20, 40),
+    jaggedness: [],
+    progress: 0,
+  });
+  // Generate jagged edge points
+  const tear = game.tears[game.tears.length - 1];
+  const steps = randInt(6, 10);
+  for (let i = 0; i <= steps; i++) {
+    tear.jaggedness.push({
+      dx: rand(-8, 8),
+      dy: rand(-5, 5),
+    });
+  }
+  game.shakeAmount = 6;
+  spawnParticles(x, y, 8, '#333');
+}
+
+function spawnMiniFigure(x, y) {
+  const lvl = getLevelConfig();
+  const maxMinis = lvl.maxMinis || 5;
+  if (game.miniFigures.length >= maxMinis) return; // cap
+  const miniColors = ['#e74c3c', '#2ecc71', '#3498db', '#9b59b6', '#e67e22'];
+  const color = miniColors[randInt(0, miniColors.length - 1)];
+  const mini = createStickFigure(
+    clamp(x, 30, CONFIG.canvasWidth - 30),
+    clamp(y, 40, CONFIG.canvasHeight - 30),
+    color, 0.6, true
+  );
+  mini.state = 'spawning';
+  mini.spawnProgress = 0;
+  mini.stateTimer = 0;
+  game.miniFigures.push(mini);
+  spawnParticles(x, y, 6, color);
+}
+
+function drawScribble(scribble) {
+  if (scribble.points.length < 2) return;
+  ctx.strokeStyle = scribble.color;
+  ctx.lineWidth = scribble.lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(scribble.points[0].x, scribble.points[0].y);
+  for (let i = 1; i < scribble.points.length; i++) {
+    ctx.lineTo(scribble.points[i].x, scribble.points[i].y);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawTear(tear) {
+  const { x, y, width, height, jaggedness, progress } = tear;
+  ctx.save();
+
+  // Dark void underneath
+  ctx.fillStyle = '#1a1a2e';
+  ctx.beginPath();
+  const steps = jaggedness.length - 1;
+  const startX = x - width / 2;
+  const startY = y - height / 2;
+  ctx.moveTo(startX + jaggedness[0].dx, startY + jaggedness[0].dy);
+  for (let i = 1; i <= steps; i++) {
+    const px = startX + (width * i / steps) + jaggedness[i].dx;
+    const py = startY + jaggedness[i].dy;
+    ctx.lineTo(px, py);
+  }
+  // Bottom edge
+  for (let i = steps; i >= 0; i--) {
+    const px = startX + (width * i / steps) + jaggedness[i].dx * 0.7;
+    const py = startY + height + jaggedness[i].dy * -1;
+    ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Torn edge
+  ctx.strokeStyle = '#444';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Ragged white edges (paper look)
+  ctx.strokeStyle = '#ddd';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([3, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.restore();
+}
+
+// -------------------- PLAYER TOOLS --------------------
+function getEraserRadius() {
+  const lvl = getLevelConfig();
+  return lvl.eraserRadius || CONFIG.eraserRadius;
+}
+function getWallDuration() {
+  const lvl = getLevelConfig();
+  return lvl.wallDuration || CONFIG.wallDuration;
+}
+
+function handleEraserUse() {
+  if (!game.mouse.down) return;
+  const mx = game.mouse.x, my = game.mouse.y;
+  const r = getEraserRadius();
+
+  // Add to eraser trail for visual effect
+  game.eraserTrail.push({ x: mx, y: my, life: 0.3 });
+
+  // Check each scribble
+  for (let i = game.scribbles.length - 1; i >= 0; i--) {
+    const scribble = game.scribbles[i];
+    // Remove points near the eraser
+    let removed = false;
+    scribble.points = scribble.points.filter(p => {
+      if (dist(mx, my, p.x, p.y) < r) {
+        removed = true;
+        return false;
+      }
+      return true;
+    });
+    if (removed) {
+      spawnParticles(mx, my, 2, '#fff');
+    }
+    // Remove scribble if too few points
+    if (scribble.points.length < 2) {
+      game.scribbles.splice(i, 1);
+      game.score += 10;
+      game.chaos = Math.max(0, game.chaos - 2);
+    }
+  }
+}
+
+function handlePatchUse(clickX, clickY) {
+  for (let i = game.tears.length - 1; i >= 0; i--) {
+    const tear = game.tears[i];
+    if (Math.abs(clickX - tear.x) < tear.width / 2 + 10 &&
+        Math.abs(clickY - tear.y) < tear.height / 2 + 10) {
+      // Start patch animation
+      game.patchAnimations.push({
+        x: tear.x, y: tear.y,
+        width: tear.width, height: tear.height,
+        progress: 0,
+      });
+      game.tears.splice(i, 1);
+      game.score += 25;
+      game.chaos = Math.max(0, game.chaos - 5);
+      spawnParticles(tear.x, tear.y, 10, '#4CAF50');
+      break;
+    }
+  }
+}
+
+function handleGrabUse(clickX, clickY) {
+  for (let i = game.miniFigures.length - 1; i >= 0; i--) {
+    const mini = game.miniFigures[i];
+    if (dist(clickX, clickY, mini.x, mini.y) < CONFIG.grabRadius) {
+      spawnParticles(mini.x, mini.y, 12, mini.color);
+      game.miniFigures.splice(i, 1);
+      game.score += 15;
+      game.chaos = Math.max(0, game.chaos - 3);
+      break;
+    }
+  }
+}
+
+function handleWallStart(x, y) {
+  game.wallStart = { x, y };
+}
+
+function handleWallEnd(x, y) {
+  if (!game.wallStart) return;
+  const sx = game.wallStart.x, sy = game.wallStart.y;
+  let d = dist(sx, sy, x, y);
+  if (d < 10) { game.wallStart = null; return; }
+
+  // Limit length
+  if (d > CONFIG.wallMaxLength) {
+    const angle = Math.atan2(y - sy, x - sx);
+    x = sx + Math.cos(angle) * CONFIG.wallMaxLength;
+    y = sy + Math.sin(angle) * CONFIG.wallMaxLength;
+    d = CONFIG.wallMaxLength;
+  }
+
+  game.walls.push({
+    id: uid(),
+    x1: sx, y1: sy, x2: x, y2: y,
+    life: getWallDuration(),
+  });
+  game.wallStart = null;
+  game.score += 5;
+}
+
+// -------------------- PARTICLES --------------------
+function spawnParticles(x, y, count, color) {
+  for (let i = 0; i < count; i++) {
+    game.particles.push({
+      x, y,
+      vx: rand(-80, 80),
+      vy: rand(-80, 80),
+      life: rand(0.3, 0.7),
+      maxLife: rand(0.3, 0.7),
+      size: rand(2, 5),
+      color,
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = game.particles.length - 1; i >= 0; i--) {
+    const p = game.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 100 * dt; // gravity
+    p.life -= dt;
+    if (p.life <= 0) {
+      game.particles.splice(i, 1);
+    }
+  }
+}
+
+function drawParticles() {
+  for (const p of game.particles) {
+    const alpha = p.life / p.maxLife;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// -------------------- RENDERING --------------------
+function drawToolCursor() {
+  const mx = game.mouse.x, my = game.mouse.y;
+  ctx.save();
+
+  switch (game.selectedTool) {
+    case 'eraser':
+      ctx.strokeStyle = 'rgba(100, 100, 255, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(mx, my, getEraserRadius(), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Eraser trail
+      for (const t of game.eraserTrail) {
+        ctx.globalAlpha = t.life / 0.3;
+        ctx.fillStyle = 'rgba(200, 200, 255, 0.3)';
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, getEraserRadius() * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      break;
+    case 'patch':
+      ctx.strokeStyle = 'rgba(76, 175, 80, 0.6)';
+      ctx.lineWidth = 2;
+      // Cross/plus icon
+      ctx.beginPath();
+      ctx.moveTo(mx - 10, my); ctx.lineTo(mx + 10, my);
+      ctx.moveTo(mx, my - 10); ctx.lineTo(mx, my + 10);
+      ctx.stroke();
+      break;
+    case 'grab':
+      ctx.strokeStyle = 'rgba(255, 152, 0, 0.6)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(mx, my, CONFIG.grabRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      break;
+    case 'wall':
+      if (game.wallStart) {
+        ctx.strokeStyle = 'rgba(100, 100, 100, 0.6)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(game.wallStart.x, game.wallStart.y);
+        ctx.lineTo(mx, my);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.fillStyle = 'rgba(100, 100, 100, 0.4)';
+        ctx.fillRect(mx - 2, my - 2, 4, 4);
+      }
+      break;
+  }
+
+  ctx.restore();
+}
+
+function drawWalls() {
+  for (const wall of game.walls) {
+    const alpha = Math.min(1, wall.life / 2); // fade out in last 2 seconds
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#555';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(wall.x1, wall.y1);
+    ctx.lineTo(wall.x2, wall.y2);
+    ctx.stroke();
+    // Dotted overlay
+    ctx.strokeStyle = '#999';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.moveTo(wall.x1, wall.y1);
+    ctx.lineTo(wall.x2, wall.y2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+}
+
+function drawPatchAnimations(dt) {
+  for (let i = game.patchAnimations.length - 1; i >= 0; i--) {
+    const p = game.patchAnimations[i];
+    p.progress += dt * 3;
+    if (p.progress >= 1) {
+      game.patchAnimations.splice(i, 1);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = 1 - p.progress;
+    ctx.strokeStyle = '#4CAF50';
+    ctx.lineWidth = 3;
+    // Draw stitches
+    const stitches = 5;
+    for (let s = 0; s < stitches * p.progress; s++) {
+      const sx = p.x - p.width / 2 + (p.width * s / stitches);
+      const sy = p.y - p.height / 4;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + 8, sy + p.height / 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function render(dt) {
+  ctx.save();
+
+  // Screen shake
+  if (game.shakeAmount > 0) {
+    const sx = rand(-game.shakeAmount, game.shakeAmount);
+    const sy = rand(-game.shakeAmount, game.shakeAmount);
+    ctx.translate(sx, sy);
+    game.shakeAmount *= 0.9;
+    if (game.shakeAmount < 0.5) game.shakeAmount = 0;
+  }
+
+  // Clear canvas white
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, CONFIG.canvasWidth, CONFIG.canvasHeight);
+
+  // Subtle grid (like drawing paper)
+  ctx.strokeStyle = 'rgba(200, 200, 220, 0.3)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < CONFIG.canvasWidth; x += 40) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, CONFIG.canvasHeight);
+    ctx.stroke();
+  }
+  for (let y = 0; y < CONFIG.canvasHeight; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(CONFIG.canvasWidth, y);
+    ctx.stroke();
+  }
+
+  // Draw chaos effects (bottom layer)
+  for (const tear of game.tears) drawTear(tear);
+  for (const scribble of game.scribbles) drawScribble(scribble);
+
+  // Draw walls
+  drawWalls();
+
+  // Draw active scribble being made by figures
+  for (const fig of [...game.figures, ...game.miniFigures]) {
+    if (fig.state === 'attacking' && fig.scribblePoints.length > 1) {
+      ctx.strokeStyle = randomColor();
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(fig.scribblePoints[0].x, fig.scribblePoints[0].y);
+      for (const p of fig.scribblePoints) ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Draw mini figures
+  for (const mini of game.miniFigures) drawStickFigure(mini);
+
+  // Draw main figures
+  for (const fig of game.figures) drawStickFigure(fig);
+
+  // Draw particles
+  drawParticles();
+
+  // Draw patch animations
+  drawPatchAnimations(dt);
+
+  // Draw eraser trail
+  for (let i = game.eraserTrail.length - 1; i >= 0; i--) {
+    game.eraserTrail[i].life -= dt;
+    if (game.eraserTrail[i].life <= 0) {
+      game.eraserTrail.splice(i, 1);
+    }
+  }
+
+  // Draw tool cursor
+  drawToolCursor();
+
+  ctx.restore();
+}
+
+// -------------------- GAME LOGIC --------------------
+function updateChaos(dt) {
+  // Chaos increases from active effects, scaled by level multiplier
+  const lvl = getLevelConfig();
+  const mult = lvl.chaosMultiplier || 1.0;
+  const scribbleChaos = game.scribbles.length * CONFIG.scribbleChaosRate * dt * mult;
+  const tearChaos = game.tears.length * CONFIG.tearChaosRate * dt * mult;
+  const miniChaos = game.miniFigures.length * CONFIG.miniChaosRate * dt * mult;
+  game.chaos += scribbleChaos + tearChaos + miniChaos;
+  game.chaos = clamp(game.chaos, 0, CONFIG.maxChaos);
+
+  // Update UI
+  const pct = (game.chaos / CONFIG.maxChaos) * 100;
+  chaosBar.style.width = pct + '%';
+  chaosText.textContent = Math.round(pct) + '%';
+
+  // Color the meter based on danger
+  if (pct < 33) {
+    chaosBar.style.background = 'linear-gradient(to right, #4CAF50, #8BC34A)';
+  } else if (pct < 66) {
+    chaosBar.style.background = 'linear-gradient(to right, #FFC107, #FF9800)';
+  } else {
+    chaosBar.style.background = 'linear-gradient(to right, #FF5722, #f44336)';
+  }
+}
+
+function updateTimer(dt) {
+  game.timer -= dt;
+  if (game.timer < 0) game.timer = 0;
+  const mins = Math.floor(game.timer / 60);
+  const secs = Math.floor(game.timer % 60);
+  timerDisplay.textContent = mins + ':' + (secs < 10 ? '0' : '') + secs;
+  if (game.timer <= 10) {
+    timerDisplay.style.color = '#f44336';
+    timerDisplay.style.fontWeight = 'bold';
+  } else {
+    timerDisplay.style.color = '#333';
+  }
+}
+
+function updateWalls(dt) {
+  for (let i = game.walls.length - 1; i >= 0; i--) {
+    game.walls[i].life -= dt;
+    if (game.walls[i].life <= 0) {
+      game.walls.splice(i, 1);
+    }
+  }
+}
+
+function checkWinLose() {
+  if (game.chaos >= CONFIG.maxChaos) {
+    showGameOver();
+    return;
+  }
+  if (game.timer <= 0) {
+    if (game.level < CONFIG.levels.length - 1) {
+      showLevelComplete();
+    } else {
+      showVictory();
+    }
+  }
+}
+
+// -------------------- SCREENS --------------------
+function showTitleScreen() {
+  game.screen = 'title';
+  overlay.classList.remove('hidden');
+  screenContent.innerHTML = `
+    <h1 style="color: #FF7F00;">Canvas Chaos</h1>
+    <div class="subtitle">Animator vs Animation</div>
+    <p>The stick figures have come to life and are wrecking your canvas!<br>
+    Use your drawing tools to restore order before chaos takes over.<br>
+    <span style="font-size:12px;color:#FF7F00;">10 levels — can you survive them all?</span></p>
+    <p style="font-size: 12px; color: #aaa;">
+      <b>Eraser</b> — clean scribbles &nbsp;|&nbsp;
+      <b>Patch</b> — fix tears &nbsp;|&nbsp;
+      <b>Grab</b> — catch mini figures &nbsp;|&nbsp;
+      <b>Wall</b> — block movement
+    </p>
+    <button class="btn-play" onclick="startGame()">Play!</button>
+  `;
+}
+
+function showLevelComplete() {
+  game.screen = 'levelComplete';
+  overlay.classList.remove('hidden');
+  const lvl = getLevelConfig();
+  const nextLvl = CONFIG.levels[game.level + 1];
+  const nextName = nextLvl ? nextLvl.name : '';
+  const isLastWarning = (game.level + 1 >= CONFIG.levels.length - 2)
+    ? '<p style="color:#e74c3c;font-size:12px;margin-top:8px;">It only gets harder from here...</p>' : '';
+  const nextLabel = nextLvl
+    ? `<div class="level-info">Next: Level ${game.level + 2} — ${nextName}</div>`
+    : '';
+  screenContent.innerHTML = `
+    <h2 style="color: #4CAF50;">Level ${game.level + 1} Complete!</h2>
+    <p>You survived <b>${lvl.name}</b>!</p>
+    <div class="score-display">Score: ${game.score}</div>
+    <p>Chaos contained at ${Math.round(game.chaos)}%</p>
+    <button class="btn-play" onclick="nextLevel()">Next Level</button>
+    ${nextLabel}
+    ${isLastWarning}
+  `;
+}
+
+function showGameOver() {
+  game.screen = 'gameOver';
+  overlay.classList.remove('hidden');
+  screenContent.innerHTML = `
+    <h1 style="color: #f44336;">CHAOS WINS!</h1>
+    <p>The animations have taken over your canvas!</p>
+    <div class="score-display">Score: ${game.score}</div>
+    <p>You made it to Level ${game.level + 1} of 10: <b>${getLevelConfig().name}</b></p>
+    <div style="display:flex; gap:12px; justify-content:center; margin-top:8px;">
+      <button class="btn-play" onclick="replayLevel()">Retry Level ${game.level + 1}</button>
+      <button class="btn-play" style="background:linear-gradient(to bottom,#888,#666);" onclick="startGame()">Restart from Level 1</button>
+    </div>
+  `;
+}
+
+function showVictory() {
+  game.screen = 'victory';
+  overlay.classList.remove('hidden');
+  screenContent.innerHTML = `
+    <h1 style="color: #FF7F00;">YOU WIN!</h1>
+    <h2 style="color: #4CAF50;">The Animator Prevails!</h2>
+    <p>You conquered all 10 levels and tamed every last stick figure!<br>
+    You are the <b>Ultimate Animator</b>.</p>
+    <div class="score-display">Final Score: ${game.score}</div>
+    <p style="font-size:12px;color:#aaa;">Seriously, level 10? That's legendary.</p>
+    <div style="display:flex; gap:12px; justify-content:center; margin-top:8px;">
+      <button class="btn-play" onclick="replayLevel()">Replay Level 10</button>
+      <button class="btn-play" style="background:linear-gradient(to bottom,#888,#666);" onclick="startGame()">Start Over</button>
+    </div>
+  `;
+}
+
+// -------------------- GAME FLOW --------------------
+function startGame() {
+  game.screen = 'playing';
+  game.level = 0;
+  game.score = 0;
+  overlay.classList.add('hidden');
+  initLevel();
+}
+
+function nextLevel() {
+  game.level++;
+  overlay.classList.add('hidden');
+  game.screen = 'playing';
+  initLevel();
+}
+
+function replayLevel() {
+  overlay.classList.add('hidden');
+  game.screen = 'playing';
+  initLevel();
+}
+
+function initLevel() {
+  const lvl = getLevelConfig();
+  game.chaos = 0;
+  game.timer = CONFIG.roundTime;
+  game.figures = [];
+  game.miniFigures = [];
+  game.scribbles = [];
+  game.tears = [];
+  game.walls = [];
+  game.particles = [];
+  game.eraserTrail = [];
+  game.patchAnimations = [];
+  game.wallStart = null;
+  game.shakeAmount = 0;
+
+  // Spawn main figures
+  for (let i = 0; i < lvl.figures; i++) {
+    const fig = createStickFigure(
+      rand(100, CONFIG.canvasWidth - 100),
+      rand(100, CONFIG.canvasHeight - 100),
+      CONFIG.stickColor,
+      CONFIG.stickScale,
+      false
+    );
+    fig.state = 'idle';
+    fig.stateTimer = rand(1, 2);
+    game.figures.push(fig);
+  }
+
+  levelDisplay.textContent = `Level: ${game.level + 1} — ${lvl.name}`;
+  scoreDisplay.textContent = `Score: ${game.score}`;
+}
+
+// -------------------- MAIN GAME LOOP --------------------
+let lastTime = 0;
+
+function gameLoop(timestamp) {
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.05); // cap at 50ms
+  lastTime = timestamp;
+
+  if (game.screen === 'playing') {
+    // Update all figures
+    for (const fig of game.figures) {
+      updateFigureAI(fig, dt);
+      updateFigureAnimation(fig, dt);
+    }
+    for (const mini of game.miniFigures) {
+      updateMiniFigureAI(mini, dt);
+      updateFigureAnimation(mini, dt);
+    }
+
+    // Handle active tool
+    if (game.selectedTool === 'eraser') {
+      handleEraserUse();
+    }
+
+    // Update game systems
+    updateChaos(dt);
+    updateTimer(dt);
+    updateWalls(dt);
+    updateParticles(dt);
+    checkWinLose();
+
+    // Update score display
+    scoreDisplay.textContent = `Score: ${game.score}`;
+
+    // Render
+    render(dt);
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+// -------------------- EVENT HANDLERS --------------------
+function getCanvasPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) * (canvas.width / rect.width),
+    y: (e.clientY - rect.top) * (canvas.height / rect.height),
+  };
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  const pos = getCanvasPos(e);
+  game.mouse.x = pos.x;
+  game.mouse.y = pos.y;
+  game.mouse.down = true;
+
+  if (game.screen !== 'playing') return;
+
+  switch (game.selectedTool) {
+    case 'patch':
+      handlePatchUse(pos.x, pos.y);
+      break;
+    case 'grab':
+      handleGrabUse(pos.x, pos.y);
+      break;
+    case 'wall':
+      handleWallStart(pos.x, pos.y);
+      break;
+  }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  const pos = getCanvasPos(e);
+  game.mouse.prevX = game.mouse.x;
+  game.mouse.prevY = game.mouse.y;
+  game.mouse.x = pos.x;
+  game.mouse.y = pos.y;
+});
+
+canvas.addEventListener('mouseup', (e) => {
+  const pos = getCanvasPos(e);
+  game.mouse.down = false;
+
+  if (game.screen !== 'playing') return;
+
+  if (game.selectedTool === 'wall') {
+    handleWallEnd(pos.x, pos.y);
+  }
+});
+
+canvas.addEventListener('mouseleave', () => {
+  game.mouse.down = false;
+  if (game.wallStart) game.wallStart = null;
+});
+
+// Tool selection
+toolBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tool = btn.dataset.tool;
+    game.selectedTool = tool;
+    toolBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const names = { eraser: 'Eraser', patch: 'Patch', grab: 'Grab', wall: 'Wall' };
+    toolHint.textContent = `Tool: ${names[tool]}`;
+  });
+});
+
+// Keyboard shortcuts for tools
+document.addEventListener('keydown', (e) => {
+  if (game.screen !== 'playing') return;
+  const toolMap = { '1': 'eraser', '2': 'patch', '3': 'grab', '4': 'wall' };
+  if (toolMap[e.key]) {
+    game.selectedTool = toolMap[e.key];
+    toolBtns.forEach(b => {
+      b.classList.toggle('active', b.dataset.tool === toolMap[e.key]);
+    });
+    const names = { eraser: 'Eraser', patch: 'Patch', grab: 'Grab', wall: 'Wall' };
+    toolHint.textContent = `Tool: ${names[toolMap[e.key]]}`;
+  }
+});
+
+// Prevent right-click menu on canvas
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// -------------------- INIT --------------------
+showTitleScreen();
+requestAnimationFrame(gameLoop);
+
+</script>
+</body>
+</html>
